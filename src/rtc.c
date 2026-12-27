@@ -8,6 +8,7 @@ static u16 sErrorStatus;
 static struct SiiRtcInfo sRtc;
 static u8 sProbeResult;
 static u16 sSavedIme;
+static u16 sSavedIe;
 
 // iwram common
 COMMON_DATA struct Time gLocalTime = {0};
@@ -34,12 +35,20 @@ static const s32 sNumDaysInMonths[MONTH_COUNT] =
 
 void RtcDisableInterrupts(void)
 {
+    // Keep the link (serial and its timer) interrupts on: the RTC read takes up to ~21k
+    // cycles, longer than the gap between two link cable transfers, and their handlers
+    // don't touch the GPIO port
     sSavedIme = REG_IME;
     REG_IME = 0;
+    sSavedIe = REG_IE;
+    REG_IE = sSavedIe & (INTR_FLAG_SERIAL | INTR_FLAG_TIMER3);
+    REG_IME = sSavedIme;
 }
 
 void RtcRestoreInterrupts(void)
 {
+    REG_IME = 0;
+    REG_IE = sSavedIe;
     REG_IME = sSavedIme;
 }
 
